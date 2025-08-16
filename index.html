@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Single Pair Viewer</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.0/dist/css/bootstrap.min.css">
+  <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Correct package: @panzoom/panzoom (global = Panzoom) -->
+  <script src="https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.5.1/dist/panzoom.min.js"></script>
+  <script src="single_pairs_data.js"></script>
+  <style>
+        body { 
+            max-width: 1400px; 
+            margin: 30px auto; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .data-notice {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .data-notice h3 {
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        .data-notice a {
+            color: #fff;
+            text-decoration: underline;
+            font-weight: bold;
+        }
+        .data-notice a:hover {
+            color: #f0f0f0;
+        }
+        .filter-bar { 
+            margin-bottom: 20px; 
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        .viz-pair {
+            width: 100%;
+            vertical-align: top;
+            border: 2px solid #ddd;
+            border-radius: 12px;
+            padding: 15px;
+            background: #fafafa;
+            box-sizing: border-box;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .viz-pair img { 
+            width: 100%; 
+            border-radius: 8px;
+            border: 1px solid #ccc;
+        }
+        .viz-meta { 
+            font-size: 0.9em; 
+            margin-top: 12px;
+            padding: 10px;
+            background: #fff;
+            border-radius: 6px;
+            border-left: 4px solid #007bff;
+        }
+        .filter-label { 
+            margin-right: 15px; 
+            font-weight: bold;
+            color: #495057;
+        }
+        .pagination-controls { 
+            text-align: center; 
+            margin: 20px 0; 
+            padding: 20px; 
+            background: #f8f9fa; 
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        .pagination-controls button { 
+            margin: 0 10px; 
+            padding: 10px 20px;
+            font-weight: bold;
+        }
+        .page-info { 
+            display: inline-block; 
+            margin: 0 20px; 
+            font-weight: bold;
+            color: #495057;
+        }
+        .hidden { display: none; }
+        #visualizationGrid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto 30px auto;
+        }
+        .error-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin: 2px;
+        }
+        .error-small { background: #d4edda; color: #155724; }
+        .error-medium { background: #fff3cd; color: #856404; }
+        .error-large { background: #f8d7da; color: #721c24; }
+        .overlap-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin: 2px;
+        }
+        .overlap-large { background: #cce5ff; color: #004085; }
+        .overlap-small { background: #d1ecf1; color: #0c5460; }
+        .overlap-none { background: #e2e3e5; color: #383d41; }
+        .stats-panel {
+            background: #e9ecef;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #dee2e6;
+        }
+        .comparison-header {
+            text-align: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        .order-switch-container {
+            background: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 2px solid #007bff;
+            text-align: center;
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+            margin: 0 10px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider {
+            background-color: #007bff;
+        }
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+        .order-label {
+            font-weight: bold;
+            color: #495057;
+            margin: 0 10px;
+        }
+        .order-description {
+            font-size: 0.9em;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Data Download Notice -->
+    <div class="data-notice">
+        <h3>📥 Download Required for Full Visualization</h3>
+        <p>This interface shows the visualization structure, but the 200GB dataset (images, 3D models, attention maps) needs to be downloaded separately.</p>
+        <p><strong>Download the torrent file:</strong> <a href="single_pairs_dataset.torrent" download>single_pairs_dataset.torrent</a> (4.6MB)</p>
+        <p>Then use any BitTorrent client to download the full 200GB dataset and place it in a <code>single_pair_viz/</code> folder next to this file.</p>
+    </div>
+
+    <h1 class="mb-4 text-center">Error Change Visualization: Base vs Finetuned Models</h1>
+          <div class="text-center mb-4">
+        <a href="index.html" class="btn btn-sm btn-outline-secondary">← Back to All Pairs</a>
+    </div>
+
+    <!-- Stats Panel with Search -->
+    <div class="stats-panel" style="padding:0;">
+        <div class="d-flex" style="gap:0; justify-content:space-between; align-items:center; width:100%;">
+            <div class="flex-fill text-center py-3" style="font-size:1.08em;"><strong>Total Degraded Pairs:</strong> <span id="totalPairs">0</span></div>
+            <div class="flex-fill text-center py-3" style="font-size:1.08em;"><strong>Large Overlap:</strong> <span id="largeOverlap">0</span></div>
+            <div class="flex-fill text-center py-3" style="font-size:1.08em;"><strong>Small Overlap:</strong> <span id="smallOverlap">0</span></div>
+            <div class="flex-fill text-center py-3" style="font-size:1.08em;"><strong>No Overlap:</strong> <span id="noOverlap">0</span></div>
+            <div class="flex-fill text-center py-2" style="min-width:170px;">
+                <form id="pairSearchForm" class="form-inline justify-content-center" style="gap:6px;">
+                    <input id="pairSearchInput" class="form-control form-control-sm" type="number" min="0" placeholder="Pair ID" style="width:80px;">
+                    <button class="btn btn-primary btn-sm" type="submit">Go</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="filter-bar" style="display:grid;grid-template-columns:repeat(4,1fr);gap:18px;width:100%;max-width:1400px;margin:18px auto 0 auto;background:#f8f9fa;padding:15px 20px 10px 20px;border-radius:8px;border:1px solid #dee2e6;">
+        <label class="filter-label mb-0 w-100" style="white-space:nowrap;display:flex;flex-direction:column;align-items:flex-start;">Overlap:
+            <select id="overlapFilter" class="form-control d-inline-block w-100" style="max-width:100%;">
+                <option value="all">All</option>
+                <option value="large">Large</option>
+                <option value="small">Small</option>
+                <option value="none">None</option>
+            </select>
+        </label>
+        <label class="filter-label mb-0 w-100" style="white-space:nowrap;display:flex;flex-direction:column;align-items:flex-start;">Error Change:
+            <select id="errorRangeFilter" class="form-control d-inline-block w-100" style="max-width:100%;">
+                <option value="all">All</option>
+                <option value="small">Small (<30°)</option>
+                <option value="medium">Medium (30-60°)</option>
+                <option value="large">Large (>60°)</option>
+            </select>
+        </label>
+        <label class="filter-label mb-0 w-100" style="white-space:nowrap;display:flex;flex-direction:column;align-items:flex-start;">Scene:
+            <select id="sceneFilter" class="form-control d-inline-block w-100" style="max-width:100%;">
+                <option value="all">All</option>
+            </select>
+        </label>
+        <label class="filter-label mb-0 w-100" style="white-space:nowrap;display:flex;flex-direction:column;align-items:flex-start;">Sort by:
+            <select id="sortFilter" class="form-control d-inline-block w-100" style="max-width:100%;">
+                <option value="base_original_error">Base Original Error</option>
+                <option value="finetuned_original_error">Finetuned Original Error</option>
+                <option value="base_flipped_error">Base Flipped Error</option>
+                <option value="finetuned_flipped_error">Finetuned Flipped Error</option>
+                <option value="error_increase">Error Increase</option>
+            </select>
+        </label>
+    </div>
+
+  <!-- Image Order Switch -->
+  <div class="order-switch-container">
+    <div class="d-flex align-items-center justify-content-center">
+      <span class="order-label">Original Order</span>
+      <label class="switch">
+        <input type="checkbox" id="orderSwitch">
+        <span class="slider"></span>
+      </label>
+      <span class="order-label">Switched Order</span>
+    </div>
+    <div class="order-description">
+      <span id="orderDescription">Reference: Image 1, Target: Image 2</span>
+    </div>
+  </div>
+
+
+
+      <div style="display: flex; align-items: flex-start; gap: 24px;max-width:1400px;margin:0 auto;">
+      <div style="flex: 1 1 0; min-width: 0;">
+        <div id="visualizationGrid"></div>
+        <div class="pagination-controls" style="display:flex;align-items:center;justify-content:center;gap:10px;">
+          <button id="prevBtn" class="btn btn-primary" style="min-width:110px;" onclick="previousPage()">← Previous</button>
+          <span class="page-info" id="pageInfo" style="margin:0 10px;">Page 1 of 1</span>
+          <input id="jumpPageInput" type="number" min="1" style="width:70px;display:inline-block;vertical-align:middle;" placeholder="Page">
+          <button id="jumpPageBtn" class="btn btn-primary ml-2" type="button" style="vertical-align:middle;">Go</button>
+          <button id="nextBtn" class="btn btn-primary" style="min-width:110px;" onclick="nextPage()">Next →</button>
+        </div>
+      </div>
+    </div>
+
+  <script>
+    // Check if Panzoom library loaded
+    console.log('Script loading check:', {
+      Panzoom: typeof Panzoom,
+      windowPanzoom: typeof window.Panzoom,
+      documentReadyState: document.readyState
+    });
+    
+    // Try to load Panzoom dynamically if not available
+    if (typeof Panzoom === 'undefined') {
+      console.log('Attempting to load Panzoom dynamically...');
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.5.1/dist/panzoom.min.js';
+      script.onload = function() {
+        console.log('Panzoom loaded dynamically successfully');
+      };
+      script.onerror = function() {
+        console.error('Failed to load Panzoom dynamically');
+      };
+      document.head.appendChild(script);
+    }
+    
+    // Pagination variables
+    let currentPage = 1;
+    const pairsPerPage = 1; // Show one pair per page for better visibility
+    let singlePairs = [];
+    let filteredPairs = [];
+    let useSwitchedOrder = false;
+
+
+
+    // Function to get current pair data (matching main viz logic)
+    function getCurrentPairData(pair) {
+      if (useSwitchedOrder && pair.metrics_inline?.flipped) {
+        return {
+          ...pair,
+          base_error: pair.metrics_inline.flipped.base_error,
+          lora_error: pair.metrics_inline.flipped.lora_error,
+          error_increase: pair.metrics_inline.flipped.error_increase,
+          original_base_error: pair.metrics_inline.original.base_error,
+          original_lora_error: pair.metrics_inline.original.lora_error,
+          original_error_increase: pair.metrics_inline.original.error_increase
+        };
+      } else if (useSwitchedOrder && pair.metrics_inline?.original) {
+        // When switched order is requested but flipped metrics don't exist,
+        // still show the original metrics but with original_* fields for header comparison
+        return {
+          ...pair,
+          base_error: pair.metrics_inline.original.base_error,
+          lora_error: pair.metrics_inline.original.lora_error,
+          error_increase: pair.metrics_inline.original.error_increase,
+          original_base_error: pair.metrics_inline.original.base_error,
+          original_lora_error: pair.metrics_inline.original.lora_error,
+          original_error_increase: pair.metrics_inline.original.error_increase
+        };
+      }
+      return {
+        ...pair,
+        base_error: pair.metrics_inline?.original?.base_error,
+        lora_error: pair.metrics_inline?.original?.lora_error,
+        error_increase: pair.metrics_inline?.original?.error_increase
+      };
+    }
+
+
+
+    function updateStats() {
+      if (typeof singlePairsData !== 'undefined') {
+        const total = singlePairsData.pairs.length;
+        const available = singlePairs.length;
+        const filtered = filteredPairs.length;
+        
+        // Update elements that exist in the HTML
+        const totalPairsElement = document.getElementById('totalPairs');
+        
+        if (totalPairsElement) totalPairsElement.textContent = total;
+        
+        // Calculate and update overlap statistics
+        const largeOverlapElement = document.getElementById('largeOverlap');
+        const smallOverlapElement = document.getElementById('smallOverlap');
+        const noOverlapElement = document.getElementById('noOverlap');
+        
+        if (largeOverlapElement || smallOverlapElement || noOverlapElement) {
+          const overlapCounts = { large: 0, small: 0, none: 0 };
+          singlePairs.forEach(pair => {
+            const overlap = pair.metrics_inline?.overlap || 'large';
+            if (overlapCounts.hasOwnProperty(overlap)) {
+              overlapCounts[overlap]++;
+            }
+          });
+          
+          if (largeOverlapElement) largeOverlapElement.textContent = overlapCounts.large;
+          if (smallOverlapElement) smallOverlapElement.textContent = overlapCounts.small;
+          if (noOverlapElement) noOverlapElement.textContent = overlapCounts.none;
+        }
+      }
+    }
+
+    function getUniqueScenes(pairs) {
+      const scenes = new Set();
+      pairs.forEach(pair => {
+        // Extract scene from pair data - use the original scene name from test data
+        if (pair.scene_id) {
+          scenes.add(pair.scene_id);
+        } else if (pair.dir) {
+          // Fallback: try to extract from directory name
+          const parts = pair.dir.split('_');
+          if (parts.length >= 3) {
+            // single_pair_2507 -> extract scene from pair index
+            const pairIdx = parts[2];
+            // We'll need to get the actual scene name from the test data
+            // For now, use a placeholder that will be updated when we have the data
+            scenes.add(`scene_${pairIdx}`);
+          } else {
+            scenes.add('unknown');
+          }
+        }
+      });
+      return Array.from(scenes).sort();
+    }
+
+    function populateSceneFilter() {
+      const sceneFilter = document.getElementById('sceneFilter');
+      if (!sceneFilter) return;
+      
+      const scenes = getUniqueScenes(singlePairs);
+      sceneFilter.innerHTML = '<option value="all">All</option>' +
+        scenes.map(scene => `<option value="${scene}">${scene}</option>`).join('');
+    }
+
+    function getErrorRange(errorIncrease) {
+      // Categorize error increase into ranges:
+      // Small: < 30° (includes negative values, 0, and small degradations)
+      // Medium: 30-60° (moderate degradations)
+      // Large: > 60° (severe degradations)
+      if (errorIncrease < 30) return 'small';
+      if (errorIncrease < 60) return 'medium';
+      return 'large';
+    }
+
+    function sortPairs(pairs, sortBy) {
+      switch(sortBy) {
+        case 'base_original_error':
+          return pairs.sort((a, b) => {
+            const aError = a.metrics_inline?.original?.base_error || 0;
+            const bError = b.metrics_inline?.original?.base_error || 0;
+            return aError - bError;
+          });
+        case 'finetuned_original_error':
+          return pairs.sort((a, b) => {
+            const aError = a.metrics_inline?.original?.lora_error || 0;
+            const bError = b.metrics_inline?.original?.lora_error || 0;
+            return aError - bError;
+          });
+        case 'base_flipped_error':
+          return pairs.sort((a, b) => {
+            const aError = a.metrics_inline?.flipped?.base_error || 0;
+            const bError = b.metrics_inline?.flipped?.base_error || 0;
+            return aError - bError;
+          });
+        case 'finetuned_flipped_error':
+          return pairs.sort((a, b) => {
+            const aError = a.metrics_inline?.flipped?.lora_error || 0;
+            const bError = b.metrics_inline?.flipped?.lora_error || 0;
+            return aError - bError;
+          });
+        case 'error_increase':
+          return pairs.sort((a, b) => {
+            const aErrorIncrease = a.metrics_inline?.original?.error_increase || 0;
+            const bErrorIncrease = b.metrics_inline?.original?.error_increase || 0;
+            return aErrorIncrease - bErrorIncrease; // Sort by ascending order (smallest error increase first)
+          });
+        default:
+          return pairs;
+      }
+    }
+
+    function applyAllFiltersAndSearch() {
+      const overlap = document.getElementById('overlapFilter').value;
+      const errorRange = document.getElementById('errorRangeFilter').value;
+      const scene = document.getElementById('sceneFilter').value;
+      const sortBy = document.getElementById('sortFilter').value;
+
+      filteredPairs = singlePairs.filter(pair => {
+        // Overlap filter
+        let overlapMatch = true;
+        if (overlap !== 'all') {
+          const pairOverlap = pair.metrics_inline?.overlap || 'large';
+          overlapMatch = pairOverlap === overlap;
+        }
+
+        // Error range filter
+        let errorMatch = true;
+        if (errorRange !== 'all') {
+          const errorIncrease = pair.metrics_inline?.original?.error_increase || 0;
+          const pairErrorRange = getErrorRange(errorIncrease);
+          errorMatch = pairErrorRange === errorRange;
+        }
+
+        // Scene filter
+        let sceneMatch = true;
+        if (scene !== 'all') {
+          // Use the actual scene_id from the pair data
+          const pairScene = pair.scene_id || 'unknown';
+          sceneMatch = pairScene === scene;
+        }
+
+        return overlapMatch && errorMatch && sceneMatch;
+      });
+
+      filteredPairs = sortPairs(filteredPairs, sortBy);
+      currentPage = 1;
+      renderCurrentPage();
+      updateStats();
+    }
+
+    function updatePaginationControls() {
+      const totalPages = Math.ceil(filteredPairs.length / pairsPerPage);
+      const pageInfo = document.getElementById('pageInfo');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const input = document.getElementById('jumpPageInput');
+
+      // Update page info
+      if (pageInfo) pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+      if (input) input.value = '';
+
+      // Update button states
+      prevBtn.disabled = currentPage === 1;
+      nextBtn.disabled = currentPage === totalPages;
+
+      // Hide pagination if no results
+      const paginationControls = document.querySelector('.pagination-controls');
+      if (totalPages <= 1) {
+        paginationControls.style.display = 'none';
+      } else {
+        paginationControls.style.display = 'flex';
+      }
+    }
+
+
+
+    function renderCurrentPage() {
+      const grid = document.getElementById('visualizationGrid');
+      grid.innerHTML = '';
+
+      // Clear attention data when switching pairs
+      currentAttentionData = null;
+
+      if (filteredPairs.length === 0) {
+        grid.innerHTML = '<div class="alert alert-warning">No single_pair_* folders found.</div>';
+        updatePaginationControls();
+        return;
+      }
+
+      const startIndex = (currentPage - 1) * pairsPerPage;
+      const entry = filteredPairs[startIndex];
+      const pid = entry.pair_idx ?? 'unknown';
+      const d = entry.dir;
+      const a = entry.assets || {};
+      const m = entry.metrics_inline || {};
+
+      const div = document.createElement('div');
+      div.className = 'viz-pair';
+      
+      // Get current pair data (matching main viz logic)
+      const currentPair = getCurrentPairData(entry);
+      
+      // Add comparison header
+      const headerDiv = document.createElement('div');
+      headerDiv.className = 'comparison-header';
+      
+      // Extract scene ID from pair data or use fallback
+      const sceneId = entry.scene_id || d.replace('single_pair_', '').split('_')[0] || 'SinglePair';
+      
+      let headerText = `Pair ${pid} - ${sceneId} | `;
+      
+      if (useSwitchedOrder && currentPair.original_base_error !== undefined) {
+        headerText += `Base Error: ${currentPair.base_error.toFixed(2)}° (was ${currentPair.original_base_error.toFixed(2)}°) | `;
+        headerText += `LoRA Error: ${currentPair.lora_error.toFixed(2)}° (was ${currentPair.original_lora_error.toFixed(2)}°) | `;
+        headerText += `Error Change: ${currentPair.error_increase.toFixed(2)}° (was ${currentPair.original_error_increase.toFixed(2)}°)`;
+      } else {
+        headerText += `Base Error: ${currentPair.base_error.toFixed(2)}° | `;
+        headerText += `LoRA Error: ${currentPair.lora_error.toFixed(2)}° | `;
+        headerText += `Error Change: ${currentPair.error_increase.toFixed(2)}°`;
+      }
+      headerDiv.innerHTML = headerText;
+      div.appendChild(headerDiv);
+      
+      // Add badges
+      const badgesDiv = document.createElement('div');
+      badgesDiv.style.marginBottom = '10px';
+      
+      // Get overlap type from pair data
+      const overlapType = entry.metrics_inline?.overlap || 'large';
+      const overlapBadgeClass = `overlap-badge overlap-${overlapType}`;
+      badgesDiv.innerHTML = `<span class="${overlapBadgeClass}">${overlapType.toUpperCase()}</span>`;
+      
+      // Add error range badge if metrics are available
+      if (m.original?.error_increase !== undefined) {
+        const errorIncrease = Number(m.original.error_increase);
+        const errorRange = getErrorRange(errorIncrease);
+        const errorBadgeClass = `error-badge error-${errorRange}`;
+        badgesDiv.innerHTML += `<span class="${errorBadgeClass}">${errorRange.toUpperCase()} (${errorIncrease.toFixed(1)}°)</span>`;
+      }
+      
+      div.appendChild(badgesDiv);
+      
+      // Debug: Log available assets
+      console.log('Available assets for pair', pid, ':', a);
+      
+      // Add visualization image and GLBs with correct path for order
+      let vizBasePath, imgName, baseGlbName, loraGlbName;
+      if (useSwitchedOrder) {
+        vizBasePath = d; // Use the directory path directly
+        imgName = `${pid}_switched_comparison.png`;
+        baseGlbName = `${pid}_flipped_base.glb`;
+        loraGlbName = `${pid}_flipped_lora.glb`;
+        
+        console.log('Looking for switched order files:');
+        console.log('  Image:', imgName, '=', a[imgName]);
+        console.log('  Base GLB:', baseGlbName, '=', a[baseGlbName]);
+        console.log('  LoRA GLB:', loraGlbName, '=', a[loraGlbName]);
+        
+        if (a[imgName]) {
+          const img = document.createElement('img');
+          img.src = a[imgName];
+          img.alt = 'Base vs LoRA Comparison (Switched Order)';
+          img.style.width = '100%';
+          div.appendChild(img);
+        } else {
+          console.log('No switched comparison image found');
+        }
+
+        // Add GLBs side-by-side
+        if (a[baseGlbName] || a[loraGlbName]) {
+          const glbRow = document.createElement('div');
+          glbRow.className = 'glb-row';
+          glbRow.style.marginTop = '20px';
+          glbRow.innerHTML = `
+            <div style="display:inline-block;width:49%;vertical-align:top;text-align:center">
+              <div style="font-weight:bold;margin-bottom:4px;">Base Model</div>
+              ${a[baseGlbName] ? `<model-viewer src="${a[baseGlbName]}" camera-controls camera-orbit="0deg 75deg 1.5m" field-of-view="20" style="width:100%;height:300px;"></model-viewer>` : '<div class="text-muted" style="height:300px;display:flex;align-items:center;justify-content:center;border:2px dashed #ccc;">No GLB available</div>'}
+            </div>
+            <div style="display:inline-block;width:49%;vertical-align:top;text-align:center">
+              <div style="font-weight:bold;margin-bottom:4px;">Finetuned Model</div>
+              ${a[loraGlbName] ? `<model-viewer src="${a[loraGlbName]}" camera-controls camera-orbit="0deg 75deg 1.5m" field-of-view="20" style="width:100%;height:300px;"></model-viewer>` : '<div class="text-muted" style="height:300px;display:flex;align-items:center;justify-content:center;border:2px dashed #ccc;">No GLB available</div>'}
+            </div>
+          `;
+          div.appendChild(glbRow);
+        }
+      } else {
+        vizBasePath = d; // Use the directory path directly
+        imgName = `${pid}_comparison.png`;
+        baseGlbName = `${pid}_base.glb`;
+        loraGlbName = `${pid}_lora.glb`;
+        
+        console.log('Looking for original order files:');
+        console.log('  Image:', imgName, '=', a[imgName]);
+        console.log('  Base GLB:', baseGlbName, '=', a[baseGlbName]);
+        console.log('  LoRA GLB:', loraGlbName, '=', a[loraGlbName]);
+        
+        if (a[imgName]) {
+          const img = document.createElement('img');
+          img.src = a[imgName];
+          img.alt = 'Base vs LoRA Comparison';
+          img.style.width = '100%';
+          div.appendChild(img);
+        } else {
+          console.log('No original comparison image found');
+        }
+
+        // Add GLBs side-by-side
+        if (a[baseGlbName] || a[loraGlbName]) {
+          const glbRow = document.createElement('div');
+          glbRow.className = 'glb-row';
+          glbRow.style.marginTop = '20px';
+          glbRow.innerHTML = `
+            <div style="display:inline-block;width:49%;vertical-align:top;text-align:center">
+              <div style="font-weight:bold;margin-bottom:4px;">Base Model</div>
+              ${a[baseGlbName] ? `<model-viewer src="${a[baseGlbName]}" camera-controls camera-orbit="0deg 75deg 1.5m" field-of-view="20" style="width:100%;height:300px;"></model-viewer>` : '<div class="text-muted" style="height:300px;display:flex;align-items:center;justify-content:center;border:2px dashed #ccc;">No GLB available</div>'}
+            </div>
+            <div style="display:inline-block;width:49%;vertical-align:top;text-align:center">
+              <div style="font-weight:bold;margin-bottom:4px;">LoRA Model</div>
+              ${a[loraGlbName] ? `<model-viewer src="${a[loraGlbName]}" camera-controls camera-orbit="0deg 75deg 1.5m" field-of-view="20" style="width:100%;height:300px;"></model-viewer>` : '<div class="text-muted" style="height:300px;display:flex;align-items:center;justify-content:center;border:2px dashed #ccc;">No GLB available</div>'}
+            </div>
+          `;
+          div.appendChild(glbRow);
+        }
+      }
+      
+      // Add L23 Attention Heatmap Visualizations (Secondary)
+      const attentionSection = document.createElement('div');
+      attentionSection.style.marginTop = '20px';
+      attentionSection.style.padding = '15px';
+      attentionSection.style.backgroundColor = '#f8f9fa';
+      attentionSection.style.borderRadius = '8px';
+      attentionSection.style.border = '1px solid #dee2e6';
+      
+      const attentionHeader = document.createElement('h5');
+      attentionHeader.textContent = 'L23 Attention Heatmaps (Base vs Finetuned) - Secondary Analysis';
+      attentionHeader.style.marginBottom = '15px';
+      attentionHeader.style.textAlign = 'center';
+      attentionHeader.style.color = '#6c757d';
+      attentionHeader.style.fontSize = '0.9em';
+      attentionSection.appendChild(attentionHeader);
+      
+      // Create container for the attention visualization
+      const attentionContainer = document.createElement('div');
+      attentionContainer.style.display = 'flex';
+      attentionContainer.style.justifyContent = 'center';
+      
+      if (useSwitchedOrder) {
+        // Show only inverted order visualization
+        const invertedAttentionDiv = document.createElement('div');
+        invertedAttentionDiv.style.maxWidth = '1000px';
+        invertedAttentionDiv.style.width = '100%';
+        
+        if (a['L23_combined_inverted.png']) {
+          const invertedLabel = document.createElement('div');
+          invertedLabel.textContent = 'Inverted Order (img2→Frame1, img1→Frame2)';
+          invertedLabel.style.fontWeight = 'bold';
+          invertedLabel.style.textAlign = 'center';
+          invertedLabel.style.marginBottom = '8px';
+          invertedLabel.style.color = '#28a745';
+          invertedAttentionDiv.appendChild(invertedLabel);
+          
+          // Create interactive zoom container
+          const zoomContainer = document.createElement('div');
+          zoomContainer.style.position = 'relative';
+          zoomContainer.style.overflow = 'hidden';
+          zoomContainer.style.borderRadius = '6px';
+          zoomContainer.style.border = '2px solid #28a745';
+          zoomContainer.style.cursor = 'grab';
+          
+          const invertedImg = document.createElement('img');
+          invertedImg.src = a['L23_combined_inverted.png'];
+          invertedImg.alt = 'L23 Combined Inverted Attention';
+          invertedImg.style.width = '100%';
+          invertedImg.style.display = 'block';
+          
+          // Add zoom controls
+          const zoomControls = document.createElement('div');
+          zoomControls.style.position = 'absolute';
+          zoomControls.style.top = '10px';
+          zoomControls.style.right = '10px';
+          zoomControls.style.zIndex = '10';
+          zoomControls.style.display = 'flex';
+          zoomControls.style.gap = '5px';
+          zoomControls.innerHTML = `
+              <button class="btn btn-sm btn-light" onclick="zoomImage(this, 1.5)" title="Zoom In">+</button>
+              <button class="btn btn-sm btn-light" onclick="zoomImage(this, 0.67)" title="Zoom Out">−</button>
+              <button class="btn btn-sm btn-light" onclick="resetZoom(this)" title="Reset Zoom">⟲</button>
+          `;
+          
+                    zoomContainer.appendChild(invertedImg);
+          zoomContainer.appendChild(zoomControls);
+          
+          // Add container to DOM first, then initialize panzoom
+          invertedAttentionDiv.appendChild(zoomContainer);
+          
+          // Initialize panzoom with smooth settings (after DOM attachment)
+          let panzoomInstance = null;
+          
+          // Debug: Check if Panzoom is available
+          console.log('Panzoom availability check (inverted):', { Panzoom: typeof Panzoom });
+          
+          if (typeof Panzoom !== 'undefined') {
+            // Create instance after DOM attachment with a small delay to ensure DOM is ready
+            setTimeout(() => {
+              try {
+                panzoomInstance = Panzoom(invertedImg, {
+                  maxScale: 5,
+                  minScale: 0.5,
+                  step: 0.25,
+                  contain: 'outside'   // keeps image from flying away while panning/zooming
+                });
+
+                // Enable wheel-to-zoom on the container
+                // (Prevents page scroll while zooming over the image)
+                zoomContainer.addEventListener('wheel', function (e) {
+                  e.preventDefault();
+                  panzoomInstance.zoomWithWheel(e);
+                }, { passive: false });
+
+                // Cursor hints based on scale
+                const updateCursor = () => {
+                  const s = panzoomInstance.getScale();
+                  zoomContainer.style.cursor = s > 1 ? 'grab' : 'grab';
+                };
+                updateCursor();
+
+                // Basic drag feedback
+                zoomContainer.addEventListener('mousedown', () => {
+                  const s = panzoomInstance.getScale();
+                  if (s > 1) zoomContainer.style.cursor = 'grabbing';
+                });
+                document.addEventListener('mouseup', () => {
+                  const s = panzoomInstance.getScale();
+                  if (s > 1) zoomContainer.style.cursor = 'grab';
+                });
+                
+                // Store reference for zoom controls
+                zoomContainer.panzoomInstance = panzoomInstance;
+              } catch (error) {
+                console.warn('Panzoom initialization failed, using fallback:', error);
+                // Fallback to simple zoom
+                let currentZoom = 1;
+                invertedImg.addEventListener('wheel', function(e) {
+                  e.preventDefault();
+                  const delta = e.deltaY > 0 ? 0.9 : 1.1;
+                  currentZoom = Math.max(0.5, Math.min(3, currentZoom * delta));
+                  invertedImg.style.transform = `scale(${currentZoom})`;
+                  zoomContainer.style.cursor = currentZoom > 1 ? 'grab' : 'grab';
+                });
+              }
+            }, 10);
+          } else {
+            // Fallback: simple zoom without panzoom library
+            console.warn('Panzoom library not loaded, using fallback zoom implementation');
+            let currentZoom = 1;
+            
+            invertedImg.addEventListener('wheel', function(e) {
+              e.preventDefault();
+              const delta = e.deltaY > 0 ? 0.9 : 1.1;
+              currentZoom = Math.max(0.5, Math.min(3, currentZoom * delta));
+              invertedImg.style.transform = `scale(${currentZoom})`;
+              zoomContainer.style.cursor = currentZoom > 1 ? 'grab' : 'grab';
+            });
+            
+            // Store reference for zoom controls (fallback case)
+            zoomContainer.panzoomInstance = null;
+          }
+        } else {
+          invertedAttentionDiv.innerHTML = '<div class="text-muted" style="text-align:center;padding:40px;">L23 Inverted Attention visualization not available</div>';
+        }
+        
+        attentionContainer.appendChild(invertedAttentionDiv);
+      } else {
+        // Show only original order visualization
+        const originalAttentionDiv = document.createElement('div');
+        originalAttentionDiv.style.maxWidth = '1000px';
+        originalAttentionDiv.style.width = '100%';
+        
+        if (a['L23_combined_original.png']) {
+          const originalLabel = document.createElement('div');
+          originalLabel.textContent = 'Original Order (img1→Frame1, img2→Frame2)';
+          originalLabel.style.fontWeight = 'bold';
+          originalLabel.style.textAlign = 'center';
+          originalLabel.style.marginBottom = '8px';
+          originalLabel.style.color = '#007bff';
+          originalAttentionDiv.appendChild(originalLabel);
+          
+          // Create interactive zoom container
+          const zoomContainer = document.createElement('div');
+          zoomContainer.style.position = 'relative';
+          zoomContainer.style.overflow = 'hidden';
+          zoomContainer.style.borderRadius = '6px';
+          zoomContainer.style.border = '2px solid #007bff';
+          zoomContainer.style.cursor = 'grab';
+          
+          const originalImg = document.createElement('img');
+          originalImg.src = a['L23_combined_original.png'];
+          originalImg.alt = 'L23 Combined Original Attention';
+          originalImg.style.width = '100%';
+          originalImg.style.display = 'block';
+          
+          // Add zoom controls
+          const zoomControls = document.createElement('div');
+          zoomControls.style.position = 'absolute';
+          zoomControls.style.top = '10px';
+          zoomControls.style.right = '10px';
+          zoomControls.style.zIndex = '10';
+          zoomControls.style.display = 'flex';
+          zoomControls.style.gap = '5px';
+          zoomControls.innerHTML = `
+              <button class="btn btn-sm btn-light" onclick="zoomImage(this, 1.5)" title="Zoom In">+</button>
+              <button class="btn btn-sm btn-light" onclick="zoomImage(this, 0.67)" title="Zoom Out">−</button>
+              <button class="btn btn-sm btn-light" onclick="resetZoom(this)" title="Reset Zoom">⟲</button>
+          `;
+          
+          zoomContainer.appendChild(originalImg);
+          zoomContainer.appendChild(zoomControls);
+          
+          // Add container to DOM first, then initialize panzoom
+          originalAttentionDiv.appendChild(zoomContainer);
+          
+          // Initialize panzoom with smooth settings (after DOM attachment)
+          let panzoomInstance = null;
+          
+          // Debug: Check if Panzoom is available
+          console.log('Panzoom availability check (original):', { Panzoom: typeof Panzoom });
+          
+          if (typeof Panzoom !== 'undefined') {
+            // Create instance after DOM attachment with a small delay to ensure DOM is ready
+            setTimeout(() => {
+              try {
+                panzoomInstance = Panzoom(originalImg, {
+                  maxScale: 5,
+                  minScale: 0.5,
+                  step: 0.25,
+                  contain: 'outside'   // keeps image from flying away while panning/zooming
+                });
+
+                // Enable wheel-to-zoom on the container
+                // (Prevents page scroll while zooming over the image)
+                zoomContainer.addEventListener('wheel', function (e) {
+                  e.preventDefault();
+                  panzoomInstance.zoomWithWheel(e);
+                }, { passive: false });
+
+                // Cursor hints based on scale
+                const updateCursor = () => {
+                  const s = panzoomInstance.getScale();
+                  zoomContainer.style.cursor = s > 1 ? 'grab' : 'grab';
+                };
+                updateCursor();
+
+                // Basic drag feedback
+                zoomContainer.addEventListener('mousedown', () => {
+                  const s = panzoomInstance.getScale();
+                  if (s > 1) zoomContainer.style.cursor = 'grabbing';
+                });
+                document.addEventListener('mouseup', () => {
+                  const s = panzoomInstance.getScale();
+                  if (s > 1) zoomContainer.style.cursor = 'grab';
+                });
+                
+                // Store reference for zoom controls
+                zoomContainer.panzoomInstance = panzoomInstance;
+              } catch (error) {
+                console.warn('Panzoom initialization failed, using fallback:', error);
+                // Fallback to simple zoom
+                let currentZoom = 1;
+                originalImg.addEventListener('wheel', function(e) {
+                  e.preventDefault();
+                  const delta = e.deltaY > 0 ? 0.9 : 1.1;
+                  currentZoom = Math.max(0.5, Math.min(3, currentZoom * delta));
+                  originalImg.style.transform = `scale(${currentZoom})`;
+                  zoomContainer.style.cursor = currentZoom > 1 ? 'grab' : 'grab';
+                });
+              }
+            }, 10);
+          } else {
+            // Fallback: simple zoom without panzoom library
+            console.warn('Panzoom library not loaded, using fallback zoom implementation');
+            let currentZoom = 1;
+            
+            originalImg.addEventListener('wheel', function(e) {
+              e.preventDefault();
+              const delta = e.deltaY > 0 ? 0.9 : 1.1;
+              currentZoom = Math.max(0.5, Math.min(3, currentZoom * delta));
+              originalImg.style.transform = `scale(${currentZoom})`;
+              zoomContainer.style.cursor = currentZoom > 1 ? 'grab' : 'grab';
+            });
+            
+            // Store reference for zoom controls (fallback case)
+            zoomContainer.panzoomInstance = null;
+          }
+        } else {
+          originalAttentionDiv.innerHTML = '<div class="text-muted" style="text-align:center;padding:40px;">L23 Original Attention visualization not available</div>';
+        }
+        
+        attentionContainer.appendChild(originalAttentionDiv);
+      }
+      
+      attentionSection.appendChild(attentionContainer);
+      div.appendChild(attentionSection);
+
+      // NEW: Interactive Attention Visualization Section
+      const interactiveAttentionSection = document.createElement('div');
+      interactiveAttentionSection.style.marginTop = '20px';
+      interactiveAttentionSection.style.padding = '15px';
+      interactiveAttentionSection.style.backgroundColor = '#e3f2fd';
+      interactiveAttentionSection.style.borderRadius = '8px';
+      interactiveAttentionSection.style.border = '2px solid #2196f3';
+      
+      const interactiveHeader = document.createElement('h5');
+      interactiveHeader.textContent = useSwitchedOrder ? 
+        'Click on img2 3×3 regions to see img1 attention' :
+        'Click on img1 3×3 regions to see img2 attention';
+      interactiveHeader.style.marginBottom = '15px';
+      interactiveHeader.style.textAlign = 'center';
+      interactiveHeader.style.color = '#1565c0';
+      interactiveHeader.style.fontSize = '1em';
+      interactiveAttentionSection.appendChild(interactiveHeader);
+      
+      // Create interactive visualization container with three images
+      const interactiveContainer = document.createElement('div');
+      interactiveContainer.id = 'interactiveAttentionContainer';
+      interactiveContainer.style.display = 'flex';
+      interactiveContainer.style.gap = '20px';
+      interactiveContainer.style.justifyContent = 'center';
+      interactiveContainer.style.alignItems = 'flex-start';
+      
+      // Left side: img1 with sample grid overlay (target image)
+      const img1Container = document.createElement('div');
+      img1Container.style.position = 'relative';
+      img1Container.style.width = '350px';
+      img1Container.style.textAlign = 'center';
+      
+      const img1Label = document.createElement('div');
+      img1Label.textContent = useSwitchedOrder ? 'Image 2 (Target)' : 'Image 1 (Target)';
+      img1Label.style.fontWeight = 'bold';
+      img1Label.style.marginBottom = '10px';
+      img1Label.style.color = '#1565c0';
+      img1Container.appendChild(img1Label);
+      
+      const img1Wrapper = document.createElement('div');
+      img1Wrapper.style.position = 'relative';
+      img1Wrapper.style.display = 'inline-block';
+      img1Wrapper.style.border = '2px solid #2196f3';
+      img1Wrapper.style.borderRadius = '8px';
+      img1Wrapper.style.overflow = 'hidden';
+      
+      // Use the original individual images
+      const img1Base = document.createElement('img');
+      if (a['img1.png'] && a['img2.png']) {
+        img1Base.src = useSwitchedOrder ? a['img2.png'] : a['img1.png'];
+      } else {
+        // Fallback to combined images if individual images not available
+        img1Base.src = useSwitchedOrder ? a['L23_combined_inverted.png'] : a['L23_combined_original.png'];
+      }
+      img1Base.alt = 'Image 1 with Sample Grid';
+      img1Base.style.width = '100%';
+      img1Base.style.height = 'auto';
+      img1Base.style.display = 'block';
+      img1Wrapper.appendChild(img1Base);
+      
+      // Add sample grid overlay (actual 777 patch grid)
+      const sampleGrid = document.createElement('div');
+      sampleGrid.id = 'sampleGrid';
+      sampleGrid.style.position = 'absolute';
+      sampleGrid.style.top = '0';
+      sampleGrid.style.left = '0';
+      sampleGrid.style.width = '100%';
+      sampleGrid.style.height = '100%';
+      sampleGrid.style.pointerEvents = 'none';
+      
+      // Create actual 777 patch grid (21 rows × 37 columns)
+      const Hp = 21;  // Number of patch rows
+      const Wp = 37;  // Number of patch columns
+      const patchWidth = 100 / Wp;  // Width percentage per patch
+      const patchHeight = 100 / Hp; // Height percentage per patch
+      
+      // Define the 28 sample regions (4×7 grid positions mapped to actual patch coordinates)
+      const sampleRegions = [
+        // Row 0: patches 0-6
+        {row: 0, col: 0, patchId: 1}, {row: 0, col: 6, patchId: 2}, {row: 0, col: 12, patchId: 3}, {row: 0, col: 18, patchId: 4}, {row: 0, col: 24, patchId: 5}, {row: 0, col: 30, patchId: 6}, {row: 0, col: 36, patchId: 7},
+        // Row 6: patches 8-14  
+        {row: 6, col: 0, patchId: 8}, {row: 6, col: 6, patchId: 9}, {row: 6, col: 12, patchId: 10}, {row: 6, col: 18, patchId: 11}, {row: 6, col: 24, patchId: 12}, {row: 6, col: 30, patchId: 13}, {row: 6, col: 36, patchId: 14},
+        // Row 12: patches 15-21
+        {row: 12, col: 0, patchId: 15}, {row: 12, col: 6, patchId: 16}, {row: 12, col: 12, patchId: 17}, {row: 12, col: 18, patchId: 18}, {row: 12, col: 24, patchId: 19}, {row: 12, col: 30, patchId: 20}, {row: 12, col: 36, patchId: 21},
+        // Row 18: patches 22-28
+        {row: 18, col: 0, patchId: 22}, {row: 18, col: 6, patchId: 23}, {row: 18, col: 12, patchId: 24}, {row: 18, col: 18, patchId: 25}, {row: 18, col: 24, patchId: 26}, {row: 18, col: 30, patchId: 27}, {row: 18, col: 36, patchId: 28}
+      ];
+      
+      // Create clickable regions for each sample
+      sampleRegions.forEach(region => {
+        const samplePatch = document.createElement('div');
+        samplePatch.className = 'sample-patch';
+        samplePatch.dataset.row = region.row;
+        samplePatch.dataset.col = region.col;
+        samplePatch.dataset.patchId = region.patchId;
+        samplePatch.style.position = 'absolute';
+        samplePatch.style.width = (patchWidth * 3) + '%';  // 3x3 patch region
+        samplePatch.style.height = (patchHeight * 3) + '%'; // 3x3 patch region
+        samplePatch.style.left = (region.col * patchWidth) + '%';
+        samplePatch.style.top = (region.row * patchHeight) + '%';
+        samplePatch.style.border = '2px solid rgba(255, 255, 255, 0.8)';
+        samplePatch.style.backgroundColor = 'rgba(33, 150, 243, 0.1)';
+        samplePatch.style.cursor = 'pointer';
+        samplePatch.style.pointerEvents = 'auto';
+        samplePatch.style.transition = 'all 0.2s ease';
+        samplePatch.style.boxSizing = 'border-box';
+        
+        // Add patch label
+        const patchLabel = document.createElement('div');
+        patchLabel.textContent = region.patchId;
+        patchLabel.style.position = 'absolute';
+        patchLabel.style.top = '2px';
+        patchLabel.style.left = '2px';
+        patchLabel.style.background = 'rgba(33, 150, 243, 0.9)';
+        patchLabel.style.color = 'white';
+        patchLabel.style.padding = '2px 4px';
+        patchLabel.style.borderRadius = '3px';
+        patchLabel.style.fontSize = '10px';
+        patchLabel.style.fontWeight = 'bold';
+        samplePatch.appendChild(patchLabel);
+        
+        // Add click handler
+        samplePatch.addEventListener('click', function() {
+          // Remove active class from all patches
+          document.querySelectorAll('.sample-patch').forEach(p => {
+            p.style.backgroundColor = 'rgba(33, 150, 243, 0.1)';
+            p.style.borderColor = 'rgba(255, 255, 255, 0.8)';
+          });
+          
+          // Add active class to clicked patch
+          this.style.backgroundColor = 'rgba(255, 193, 7, 0.3)';
+          this.style.borderColor = 'rgba(255, 193, 7, 0.8)';
+          
+          // Update attention visualization for both models
+          updateAttentionVisualization(region.row, region.col, region.patchId, pid, useSwitchedOrder);
+        });
+        
+        samplePatch.addEventListener('mouseenter', function() {
+          if (!this.classList.contains('active')) {
+            this.style.backgroundColor = 'rgba(33, 150, 243, 0.2)';
+          }
+        });
+        
+        samplePatch.addEventListener('mouseleave', function() {
+          if (!this.classList.contains('active')) {
+            this.style.backgroundColor = 'rgba(33, 150, 243, 0.1)';
+          }
+        });
+        
+        sampleGrid.appendChild(samplePatch);
+      });
+      
+      img1Wrapper.appendChild(sampleGrid);
+      img1Container.appendChild(img1Wrapper);
+      
+      // Middle: Base model attention overlay on img2
+      const baseContainer = document.createElement('div');
+      baseContainer.style.position = 'relative';
+      baseContainer.style.width = '350px';
+      baseContainer.style.textAlign = 'center';
+      
+      const baseLabel = document.createElement('div');
+      baseLabel.textContent = 'Base Model Attention';
+      baseLabel.style.fontWeight = 'bold';
+      baseLabel.style.marginBottom = '10px';
+      baseLabel.style.color = '#28a745';
+      baseContainer.appendChild(baseLabel);
+      
+      const baseWrapper = document.createElement('div');
+      baseWrapper.style.position = 'relative';
+      baseWrapper.style.display = 'inline-block';
+      baseWrapper.style.border = '2px solid #28a745';
+      baseWrapper.style.borderRadius = '8px';
+      baseWrapper.style.overflow = 'hidden';
+      
+      // Base model attention heatmap display
+      const baseCanvas = document.createElement('canvas');
+      baseCanvas.id = 'baseAttentionCanvas';
+      baseCanvas.style.position = 'relative';
+      baseCanvas.style.width = '100%';
+      baseCanvas.style.height = 'auto';
+      baseCanvas.style.display = 'block';
+      baseWrapper.appendChild(baseCanvas);
+      
+      baseContainer.appendChild(baseWrapper);
+      
+      // Right side: Finetuned model attention overlay on img2
+      const finetunedContainer = document.createElement('div');
+      finetunedContainer.style.position = 'relative';
+      finetunedContainer.style.width = '350px';
+      finetunedContainer.style.textAlign = 'center';
+      
+      const finetunedLabel = document.createElement('div');
+      finetunedLabel.textContent = 'Finetuned Model Attention';
+      finetunedLabel.style.fontWeight = 'bold';
+      finetunedLabel.style.marginBottom = '10px';
+      finetunedLabel.style.color = '#dc3545';
+      finetunedContainer.appendChild(finetunedLabel);
+      
+      const finetunedWrapper = document.createElement('div');
+      finetunedWrapper.style.position = 'relative';
+      finetunedWrapper.style.display = 'inline-block';
+      finetunedWrapper.style.border = '2px solid #dc3545';
+      finetunedWrapper.style.borderRadius = '8px';
+      finetunedWrapper.style.overflow = 'hidden';
+      
+      // Finetuned model attention heatmap display
+      const finetunedCanvas = document.createElement('canvas');
+      finetunedCanvas.id = 'finetunedAttentionCanvas';
+      finetunedCanvas.style.position = 'relative';
+      finetunedCanvas.style.width = '100%';
+      finetunedCanvas.style.height = 'auto';
+      finetunedCanvas.style.display = 'block';
+      finetunedWrapper.appendChild(finetunedCanvas);
+      
+      finetunedContainer.appendChild(finetunedWrapper);
+      
+      // Status text
+      const statusText = document.createElement('div');
+      statusText.id = 'attentionStatus';
+      statusText.style.marginTop = '10px';
+      statusText.style.fontSize = '0.9em';
+      statusText.style.color = '#666';
+      statusText.style.fontStyle = 'italic';
+      statusText.style.textAlign = 'center';
+      statusText.style.gridColumn = '1 / -1';
+      
+      interactiveContainer.appendChild(img1Container);
+      interactiveContainer.appendChild(baseContainer);
+      interactiveContainer.appendChild(finetunedContainer);
+      interactiveAttentionSection.appendChild(interactiveContainer);
+      interactiveAttentionSection.appendChild(statusText);
+      
+      div.appendChild(interactiveAttentionSection);
+      
+      // Note: Removed additional visualizations section (all layers L00-L23)
+      
+      div.appendChild(attentionSection);
+      
+      // Add Track Correspondence link
+      const correspondenceGrid = useSwitchedOrder ? 
+        a[`${pid}_switched_correspondence_grid.jpg`] : 
+        a[`${pid}_correspondence_grid.jpg`];
+      if (correspondenceGrid) {
+        const trackLink = document.createElement('a');
+        trackLink.href = correspondenceGrid;
+        trackLink.target = '_blank';
+        trackLink.className = 'btn btn-outline-info btn-sm mt-2';
+        trackLink.style.marginRight = '10px';
+        trackLink.innerHTML = `<i class="fa fa-link"></i> Track Correspondence ${useSwitchedOrder ? '(Switched)' : ''}`;
+        div.appendChild(trackLink);
+      }
+      
+
+      
+      // Instructions section
+      const instructionsDiv = document.createElement('div');
+      instructionsDiv.style.marginTop = '15px';
+      instructionsDiv.style.padding = '12px';
+      instructionsDiv.style.backgroundColor = '#f8f9fa';
+      instructionsDiv.style.borderRadius = '6px';
+      instructionsDiv.style.border = '1px solid #dee2e6';
+      instructionsDiv.style.fontSize = '0.85em';
+      instructionsDiv.innerHTML = `
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+          <div>
+            <strong><i class="fa fa-keyboard"></i> Shortcuts:</strong><br>
+            <kbd>F</kbd> Toggle order • <kbd>A</kbd> Previous • <kbd>D</kbd> Next
+          </div>
+          <div>
+            <strong><i class="fa fa-filter"></i> Filters:</strong><br>
+            <strong>Error Change:</strong> Small(<30°)/Medium(30-60°)/Large(>60°) (error change after finetuning, original order)<br>
+            <strong>Sort by:</strong> Base/Finetuned Original/Flipped errors or Error Increase (5 options, ascending)
+          </div>
+        </div>
+      `;
+      div.appendChild(instructionsDiv);
+      
+      grid.appendChild(div);
+      updatePaginationControls();
+    }
+
+    function nextPage() {
+      const totalPages = Math.ceil(filteredPairs.length / pairsPerPage);
+      if (currentPage < totalPages) {
+        currentPage++;
+        renderCurrentPage();
+      }
+    }
+
+    function previousPage() {
+      if (currentPage > 1) {
+        currentPage--;
+        renderCurrentPage();
+      }
+    }
+
+    function jumpToPage() {
+      const input = document.getElementById('jumpPageInput');
+      let page = parseInt(input.value, 10);
+      const totalPages = Math.ceil(filteredPairs.length / pairsPerPage);
+      if (isNaN(page) || page < 1) page = 1;
+      if (page > totalPages) page = totalPages;
+      if (page !== currentPage) {
+        currentPage = page;
+        renderCurrentPage();
+      }
+      input.value = '';
+    }
+
+    function updateOrderDescription() {
+      const description = document.getElementById('orderDescription');
+      if (useSwitchedOrder) {
+        description.textContent = 'Reference: Image 2, Target: Image 1';
+      } else {
+        description.textContent = 'Reference: Image 1, Target: Image 2';
+      }
+    }
+
+    // Global zoom functions for attention heatmaps using Panzoom
+    window.zoomImage = function(button, factor) {
+      const container = button.closest('div[style*="position: relative"]');
+      const panzoomInstance = container && container.panzoomInstance;
+      if (panzoomInstance && typeof panzoomInstance.getScale === 'function') {
+        const rect = container.getBoundingClientRect();
+        const centerX = rect.width / 2;
+        const centerY = rect.height / 2;
+        const current = panzoomInstance.getScale();
+        const target = Math.max(0.5, Math.min(5, current * factor));
+        panzoomInstance.zoomTo(centerX, centerY, target, { animate: true });
+      } else {
+        // simple fallback
+        const img = container && container.querySelector('img');
+        if (img) {
+          const m = img.style.transform.match(/scale\(([^)]+)\)/);
+          const cur = m ? parseFloat(m[1]) : 1;
+          const next = Math.max(0.5, Math.min(3, cur * factor));
+          img.style.transform = `scale(${next})`;
+        }
+      }
+    };
+
+    window.resetZoom = function(button) {
+      const container = button.closest('div[style*="position: relative"]');
+      const panzoomInstance = container && container.panzoomInstance;
+      if (panzoomInstance && typeof panzoomInstance.reset === 'function') {
+        panzoomInstance.reset({ animate: true });
+      } else {
+        const img = container && container.querySelector('img');
+        if (img) img.style.transform = 'scale(1)';
+      }
+    };
+
+    // Interactive Attention Visualization Functions
+    let currentAttentionData = null;
+    
+    function updateAttentionVisualization(row, col, patchId, pairId, isSwitchedOrder) {
+      const baseCanvas = document.getElementById('baseAttentionCanvas');
+      const finetunedCanvas = document.getElementById('finetunedAttentionCanvas');
+      const statusText = document.getElementById('attentionStatus');
+      
+      if (!baseCanvas || !finetunedCanvas) return;
+      
+      // Clear both canvases
+      const baseCtx = baseCanvas.getContext('2d');
+      const finetunedCtx = finetunedCanvas.getContext('2d');
+      
+      baseCtx.clearRect(0, 0, baseCanvas.width, baseCanvas.height);
+      finetunedCtx.clearRect(0, 0, finetunedCanvas.width, finetunedCanvas.height);
+      
+      // Load and display attention for both models
+      statusText.textContent = `Loading attention from ${isSwitchedOrder ? 'img1' : 'img2'} to specific 3×3 region ${patchId} in ${isSwitchedOrder ? 'img2' : 'img1'}...`;
+      
+      // Load base model attention
+      loadAndDrawSampledAttention(baseCtx, baseCanvas, row, col, patchId, 'base', isSwitchedOrder, pairId);
+      
+      // Load finetuned model attention
+      loadAndDrawSampledAttention(finetunedCtx, finetunedCanvas, row, col, patchId, 'finetuned', isSwitchedOrder, pairId);
+    }
+    
+    async function loadAndDrawSampledAttention(ctx, canvas, row, col, patchId, modelName, isSwitchedOrder, pairId) {
+      try {
+        console.log('loadAndDrawSampledAttention called with:', { row, col, patchId, modelName, isSwitchedOrder, pairId });
+        
+        // Get current pair data
+        const currentPair = filteredPairs[currentPage - 1];
+        if (!currentPair) {
+          throw new Error('No current pair data');
+        }
+        
+        console.log('Current pair data:', currentPair);
+        
+        // Determine order type
+        const orderType = isSwitchedOrder ? 'inverted' : 'original';
+        
+        console.log('Model config:', { modelName, orderType });
+        
+        // Load attention data if not already loaded
+        if (!currentAttentionData) {
+          // Use the asset path from the data instead of constructing it
+          const attentionDataPath = currentPair.assets['interactive_attention_data.json'];
+          if (!attentionDataPath) {
+            throw new Error(`Interactive attention data not available for this pair`);
+          }
+          
+          console.log('Loading attention data from:', attentionDataPath);
+          
+          // Check if file exists first
+          const checkResponse = await fetch(attentionDataPath, { method: 'HEAD' });
+          if (!checkResponse.ok) {
+            throw new Error(`Attention data file not found: ${attentionDataPath}`);
+          }
+          
+          const response = await fetch(attentionDataPath);
+          if (!response.ok) {
+            throw new Error(`Failed to load attention data: ${response.status} from ${attentionDataPath}`);
+          }
+          currentAttentionData = await response.json();
+          console.log('Loaded attention data:', currentAttentionData);
+          
+          // Check if this is a placeholder file indicating failure
+          if (currentAttentionData.status === 'attention_generation_failed') {
+            throw new Error(`Attention generation failed: ${currentAttentionData.error}`);
+          }
+        }
+        
+        // Check if we have data for this configuration
+        const modelKey = `${modelName}_${orderType}`;
+        if (!currentAttentionData.models || !currentAttentionData.models[modelKey]) {
+          throw new Error(`No attention data for model: ${modelKey}`);
+        }
+        
+        const modelData = currentAttentionData.models[modelKey];
+        if (!modelData.samples || !modelData.samples[patchId]) {
+          throw new Error(`No attention data for sample patch ${patchId}`);
+        }
+        
+        const sampleData = modelData.samples[patchId];
+        
+        // Load the pre-generated heatmap image
+        const heatmapPath = `${currentPair.assets['interactive_attention_data.json'].replace('interactive_attention_data.json', '')}${sampleData.heatmap_file}`;
+        console.log('Loading heatmap image from:', heatmapPath);
+        console.log('Sample data:', sampleData);
+        console.log('Current pair dir:', currentPair.dir);
+        console.log('Debug - useSwitchedOrder:', isSwitchedOrder, 'orderType:', orderType, 'modelName:', modelName);
+        console.log('Debug - expected filename pattern:', `${modelName}_${orderType}_sample_${patchId}_heatmap.png`);
+        
+        const heatmapImg = new Image();
+        heatmapImg.onload = function() {
+          // Set canvas size to match the heatmap image
+          canvas.width = heatmapImg.naturalWidth;
+          canvas.height = heatmapImg.naturalHeight;
+          
+          // Clear canvas and draw the heatmap image
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(heatmapImg, 0, 0, canvas.width, canvas.height);
+          
+          // Update status
+          const statusText = document.getElementById('attentionStatus');
+          statusText.textContent = `Showing attention from ${isSwitchedOrder ? 'img1' : 'img2'} to 3×3 region ${patchId} in ${isSwitchedOrder ? 'img2' : 'img1'} (${modelName} ${orderType})`;
+        };
+        
+        heatmapImg.onerror = function() {
+          console.error('Image load error for:', heatmapPath);
+          console.error('Image error details:', this.error);
+          // Don't throw error, just show a fallback message
+          const statusText = document.getElementById('attentionStatus');
+          statusText.textContent = `Attention visualization not available for this pair`;
+          
+          // Show fallback visualization
+          drawSampledAttention(ctx, canvas.width, canvas.height, row, col, modelName, isSwitchedOrder);
+        };
+        
+        heatmapImg.src = heatmapPath;
+        
+      } catch (error) {
+        console.error('Error loading attention data:', error);
+        console.error('Error details:', { row, col, patchId, modelName, isSwitchedOrder, pairId });
+        const statusText = document.getElementById('attentionStatus');
+        statusText.textContent = `Attention data not available for this pair`;
+        
+        // Fallback to simulated visualization
+        drawSampledAttention(ctx, canvas.width, canvas.height, row, col, modelName, isSwitchedOrder);
+      }
+    }
+    
+    function drawSampledAttention(ctx, width, height, row, col, modelName, isSwitchedOrder) {
+      // Create a more detailed attention pattern based on the selected patch
+      const patchSize = Math.min(width, height) / 21; // Assuming 21x37 patch grid
+      const centerX = (col + 0.5) / 3 * width;
+      const centerY = (row + 0.5) / 3 * height;
+      
+      // Create attention pattern that simulates how img1 might attend to this specific patch
+      for (let y = 0; y < height; y += patchSize) {
+        for (let x = 0; x < width; x += patchSize) {
+          const distance = Math.sqrt((x - centerX) ** 2 + (y - centerY) ** 2);
+          const maxDistance = Math.sqrt(width ** 2 + height ** 2);
+          const attentionScore = Math.max(0, 1 - distance / maxDistance);
+          
+          // Add some randomness to make it more realistic
+          const noise = 0.3 * Math.sin(x * 0.1) * Math.cos(y * 0.1);
+          const finalScore = Math.max(0, Math.min(1, attentionScore + noise));
+          
+          if (finalScore > 0.1) {
+            ctx.fillStyle = `rgba(255, 193, 7, ${finalScore * 0.6})`;
+            ctx.fillRect(x, y, patchSize, patchSize);
+          }
+        }
+      }
+      
+      // Highlight the most attended areas
+      const highAttentionRadius = Math.min(width, height) * 0.15;
+      const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, highAttentionRadius);
+      gradient.addColorStop(0, 'rgba(255, 193, 7, 0.9)');
+      gradient.addColorStop(1, 'rgba(255, 193, 7, 0.3)');
+      
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    }
+    
+    // Setup function for interactive attention (no longer needed since we removed toggles)
+    function setupInteractiveAttentionListeners() {
+      // No event listeners needed since we removed the mode and model toggles
+      // Both models are now displayed simultaneously
+    }
+
+    // Event listeners
+    document.getElementById('orderSwitch').addEventListener('change', function() {
+      useSwitchedOrder = this.checked;
+      updateOrderDescription();
+      renderCurrentPage();
+    });
+
+    document.getElementById('jumpPageBtn').addEventListener('click', jumpToPage);
+    document.getElementById('jumpPageInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') jumpToPage();
+    });
+
+    // Add keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+      // Only trigger if not typing in an input field
+      if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+        if (e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          const orderSwitch = document.getElementById('orderSwitch');
+          if (orderSwitch) {
+            orderSwitch.checked = !orderSwitch.checked;
+            useSwitchedOrder = orderSwitch.checked;
+            updateOrderDescription();
+            renderCurrentPage();
+            
+            // Visual feedback
+            const orderContainer = document.querySelector('.order-switch-container');
+            if (orderContainer) {
+              orderContainer.style.backgroundColor = '#e3f2fd';
+              orderContainer.style.borderColor = '#2196f3';
+              setTimeout(() => {
+                orderContainer.style.backgroundColor = '#fff';
+                orderContainer.style.borderColor = '#007bff';
+              }, 300);
+            }
+          }
+        } else if (e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          nextPage();
+          
+          // Visual feedback
+          const nextBtn = document.getElementById('nextBtn');
+          if (nextBtn && !nextBtn.disabled) {
+            nextBtn.style.backgroundColor = '#28a745';
+            nextBtn.style.borderColor = '#28a745';
+            setTimeout(() => {
+              nextBtn.style.backgroundColor = '';
+              nextBtn.style.borderColor = '';
+            }, 300);
+          }
+        } else if (e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          previousPage();
+          
+          // Visual feedback
+          const prevBtn = document.getElementById('prevBtn');
+          if (prevBtn && !prevBtn.disabled) {
+            prevBtn.style.backgroundColor = '#28a745';
+            prevBtn.style.borderColor = '#28a745';
+            setTimeout(() => {
+              prevBtn.style.backgroundColor = '';
+              prevBtn.style.borderColor = '';
+            }, 300);
+          }
+        }
+      }
+    });
+
+
+
+    // Load static data
+    function load() {
+      try {
+        // Use the static data from single_pairs_data.js
+        if (typeof singlePairsData !== 'undefined') {
+          singlePairs = singlePairsData.pairs || [];
+          filteredPairs = [...singlePairs]; // Start with all pairs
+          currentPage = 1;
+          
+          // Initialize the filtering system
+          updateStats();
+          populateSceneFilter();
+          applyAllFiltersAndSearch();
+          renderCurrentPage();
+        } else {
+          document.getElementById('visualizationGrid').innerHTML = '<div class="alert alert-danger">Failed to load single pairs data. Please check that single_pairs_data.js is loaded.</div>';
+        }
+      } catch (e) {
+        document.getElementById('visualizationGrid').innerHTML = '<div class="alert alert-danger">Failed to load single pairs data: ' + e.message + '</div>';
+      }
+    }
+
+    // Event listeners for filters and search
+    function setupEventListeners() {
+      // Filter change listeners
+      document.getElementById('overlapFilter').addEventListener('change', applyAllFiltersAndSearch);
+      document.getElementById('errorRangeFilter').addEventListener('change', applyAllFiltersAndSearch);
+      document.getElementById('sceneFilter').addEventListener('change', applyAllFiltersAndSearch);
+      document.getElementById('sortFilter').addEventListener('change', applyAllFiltersAndSearch);
+      
+      // Search form listener
+      const pairSearchForm = document.getElementById('pairSearchForm');
+      if (pairSearchForm) {
+        pairSearchForm.addEventListener('submit', function(e) {
+          e.preventDefault();
+          const input = document.getElementById('pairSearchInput');
+          const val = parseInt(input.value, 10);
+          if (isNaN(val)) return;
+          
+          // Find the index in filteredPairs
+          const idx = filteredPairs.findIndex(p => p.pair_idx === val);
+          if (idx === -1) {
+            alert('Pair index not found in current filters.');
+            return;
+          }
+          
+          // Jump to the page containing this pair
+          const page = Math.floor(idx / pairsPerPage) + 1;
+          if (page !== currentPage) {
+            currentPage = page;
+            renderCurrentPage();
+          }
+          input.value = '';
+        });
+      }
+    }
+
+    // Initialize when page loads
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function() {
+        load();
+        updateOrderDescription();
+        setupEventListeners();
+        setupInteractiveAttentionListeners();
+      });
+    } else {
+      load();
+      updateOrderDescription();
+      setupEventListeners();
+      setupInteractiveAttentionListeners();
+    }
+  </script>
+</body>
+</html>
+
